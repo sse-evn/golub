@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:golub/src/feature/communication/data/chat_ws_service.dart';
 import 'package:golub/src/feature/communication/data/communication_remote_ds.dart';
 import 'package:golub/src/feature/communication/models/chat_dto.dart';
@@ -7,6 +8,8 @@ abstract interface class ICommunicationRepository {
   Future<List<ChatDTO>> getConversations();
   Future<List<MessageDTO>> getMessages({required int conversationId});
   Future<void> markAsRead({required int conversationId});
+  Future<void> deleteMessage({required int messageId});
+  Future<MessageDTO> sendVoiceMessage({required int conversationId, required File voiceFile});
   IChatWebSocketService get wsService;
 }
 
@@ -36,5 +39,15 @@ class CommunicationRepositoryImpl implements ICommunicationRepository {
   @override
   Future<void> markAsRead({required int conversationId}) {
     return _remoteDS.markAsRead(conversationId: conversationId);
+  }
+
+  @override
+  Future<void> deleteMessage({required int messageId}) {
+    return _remoteDS.deleteMessage(messageId: messageId);
+  }
+
+  @override
+  Future<MessageDTO> sendVoiceMessage({required int conversationId, required File voiceFile}) {
+    return _remoteDS.sendVoiceMessage(conversationId: conversationId, voiceFile: voiceFile);
   }
 }

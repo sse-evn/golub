@@ -50,8 +50,11 @@ final class RestClientDio extends RestClientBase {
       );
 
       if (resp == null) {
+        if (response.statusCode == 204 || response.statusCode == 200 || response.statusCode == 201) {
+          return const <String, Object?>{};
+        }
         throw WrongResponseTypeException(
-          message: 'Unexpected response body type: ${body.runtimeType}',
+          message: 'Unexpected response body type: ${response.data.runtimeType}',
           statusCode: response.statusCode,
         );
       }

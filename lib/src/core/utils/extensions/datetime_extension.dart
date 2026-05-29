@@ -221,22 +221,22 @@ extension DateTimeExtension on DateTime? {
     }
   }
 
-  // String chatDetailTimeHeader(BuildContext context) {
-  //   if (this == null) {
-  //     return '';
-  //   }
+  String chatDetailTimeHeader(BuildContext context) {
+    if (this == null) {
+      return '';
+    }
 
-  //   final today = DateTime.now();
-  //   final yesterday = DateTime.now().subtract(const Duration(days: 1));
+    final today = DateTime.now();
+    final yesterday = DateTime.now().subtract(const Duration(days: 1));
 
-  //   if (this!.day == today.day && this!.month == today.month && this!.year == today.year) {
-  //     return context.localized.today;
-  //   } else if (this!.day == yesterday.day && this!.month == yesterday.month && this!.year == yesterday.year) {
-  //     return context.localized.yesterday;
-  //   } else {
-  //     return DateFormat.yMMMd(context.localized.lang).format(this!);
-  //   }
-  // }
+    if (this!.day == today.day && this!.month == today.month && this!.year == today.year) {
+      return 'Сегодня';
+    } else if (this!.day == yesterday.day && this!.month == yesterday.month && this!.year == yesterday.year) {
+      return 'Вчера';
+    } else {
+      return DateFormat.yMMMd(context.localized.lang).format(this!);
+    }
+  }
 
   // String qrBusinessCardCreatedTime(BuildContext context) {
   //   /*

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:ui';
 import 'package:flutter/services.dart';import 'package:auto_route/auto_route.dart';
 import 'package:cached_network_image/cached_network_image.dart';
@@ -13,6 +14,9 @@ import 'package:golub/src/core/presentation/widgets/dialog/toaster.dart';
 import 'package:golub/src/core/presentation/widgets/textfields/custom_textfield.dart';
 import 'package:golub/src/core/theme/resources.dart';
 import 'package:golub/src/core/utils/extensions/context_extension.dart';
+import 'package:golub/src/core/utils/extensions/datetime_extension.dart';
+import 'package:record/record.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:golub/src/feature/app/presentation/widgets/bouncy_button.dart';
 import 'package:golub/src/feature/app/presentation/widgets/custom_appbar_widget.dart';
 import 'package:golub/src/feature/auth/models/response/user_dto.dart';
@@ -41,7 +45,7 @@ class ChatPage extends StatefulWidget implements AutoRouteWrapper {
   State<ChatPage> createState() => _ChatPageState();
 }
 
-class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
+class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver, TickerProviderStateMixin {
   // Overlay
   OverlayEntry? _overlayEntry;
   RenderBox? _activeRenderBox;
@@ -52,6 +56,14 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
   final TextEditingController _textController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
   late final MessagesCubit _cubit;
+  Set<int>? _initialMessageIds;
+
+  final _record = AudioRecorder();
+  bool _isRecording = false;
+  String? _recordingPath;
+  bool _hasText = false;
+
+  late final AnimationController _swipeController;
 
   @override
   void initState() {
@@ -59,6 +71,20 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     _cubit = context.read<MessagesCubit>();
     _initChat();
+    _textController.addListener(_onTextChanged);
+    _swipeController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 250),
+    );
+  }
+
+  void _onTextChanged() {
+    final hasText = _textController.text.trim().isNotEmpty;
+    if (hasText != _hasText) {
+      setState(() {
+        _hasText = hasText;
+      });
+    }
   }
 
   @override
@@ -185,7 +211,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   _buildMenuItem(
-                                    icon: Icons.copy,
+                                    icon: Icons.copy_rounded,
                                     text: 'Копировать',
                                     onTap: () {
                                       Clipboard.setData(
@@ -201,7 +227,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
                                   if (isMe) ...[
                                     const Divider(height: 1),
                                     _buildMenuItem(
-                                      icon: Icons.delete_outline,
+                                      icon: Icons.delete_rounded,
                                       text: 'Удалить',
                                       isDanger: true,
                                       onTap: () {
@@ -287,6 +313,51 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
     }
   }
 
+  Future<void> _startRecording() async {
+    try {
+      if (await _record.hasPermission()) {
+        final tempDir = await getTemporaryDirectory();
+        _recordingPath = '${tempDir.path}/voice_${DateTime.now().millisecondsSinceEpoch}.m4a';
+        await _record.start(const RecordConfig(), path: _recordingPath!);
+        setState(() {
+          _isRecording = true;
+        });
+      }
+    } catch (e) {
+      debugPrint('Error starting record: $e');
+    }
+  }
+
+  Future<void> _stopRecording() async {
+    try {
+      final path = await _record.stop();
+      setState(() {
+        _isRecording = false;
+      });
+      
+      if (path != null && widget.chat.conversationId != null) {
+        _cubit.sendVoiceMessage(path, widget.chat.conversationId!);
+      }
+    } catch (e) {
+      debugPrint('Error stopping record: $e');
+    }
+  }
+  
+  Future<void> _cancelRecording() async {
+    try {
+      await _record.stop();
+      setState(() {
+        _isRecording = false;
+      });
+      if (_recordingPath != null) {
+        final file = File(_recordingPath!);
+        if (file.existsSync()) file.deleteSync();
+      }
+    } catch (e) {
+      debugPrint('Error cancelling record: $e');
+    }
+  }
+
   void _scrollToBottom() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_scrollController.hasClients) {
@@ -299,13 +370,30 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
     });
   }
 
+  Widget _buildDateSeparator(DateTime? dateTime) {
+    if (dateTime == null) return const SizedBox.shrink();
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 24),
+        child: Text(
+          dateTime.chatDetailTimeHeader(context),
+          style: AppTextStyles.fs13w400.copyWith(
+            color: AppColors.textGrey,
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _record.dispose();
     _positionNotifier.dispose();
     _isOverlayVisible.dispose();
     _textController.dispose();
     _scrollController.dispose();
+    _swipeController.dispose();
     super.dispose();
   }
 
@@ -393,36 +481,107 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
                         return const Center(child: Text('Нет сообщений'));
                       }
                       
+                      // Cache initial message IDs so they don't animate when first loaded
+                      _initialMessageIds ??= messages.map((m) => m.id).whereType<int>().toSet();
+                      
                       final reversedMessages = messages.reversed.toList();
                       
-                      return ListView.builder(
-                        controller: _scrollController,
-                        reverse: true,
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                        itemCount: reversedMessages.length,
-                        itemBuilder: (context, index) {
-                          final msg = reversedMessages[index];
-                          final isMe = msg.senderId == currentUserId;
-                          return Builder(
-                            builder: (msgCtx) {
-                              return Align(
-                                alignment: isMe ? Alignment.centerRight : Alignment.centerLeft,
-                                child: GestureDetector(
-                                  onLongPress: () {
-                                    final renderBox = msgCtx.findRenderObject() as RenderBox;
-                                    _showOverlayMenu(
-                                      context: context,
-                                      message: msg,
-                                      renderBox: renderBox,
-                                      isMe: isMe,
+                      return GestureDetector(
+                        onHorizontalDragUpdate: (details) {
+                          if (details.delta.dx < 0 || _swipeController.value > 0) {
+                            double newValue = _swipeController.value - (details.delta.dx / 60);
+                            _swipeController.value = newValue.clamp(0.0, 1.0);
+                          }
+                        },
+                        onHorizontalDragEnd: (details) {
+                          _swipeController.reverse();
+                        },
+                        onHorizontalDragCancel: () {
+                          _swipeController.reverse();
+                        },
+                        child: ListView.builder(
+                          controller: _scrollController,
+                          reverse: true,
+                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                          itemCount: reversedMessages.length,
+                          itemBuilder: (context, index) {
+                            final msg = reversedMessages[index];
+                            final isMe = msg.senderId == currentUserId;
+
+                            final nextOlderMsg = index < reversedMessages.length - 1
+                                    ? reversedMessages[index + 1]
+                                    : null;
+
+                            final msgDate = msg.timestamp != null 
+                                ? DateTime.fromMillisecondsSinceEpoch(msg.timestamp! * 1000) 
+                                : null;
+                                
+                            final nextOlderMsgDate = nextOlderMsg?.timestamp != null
+                                ? DateTime.fromMillisecondsSinceEpoch(nextOlderMsg!.timestamp! * 1000)
+                                : null;
+
+                            final showSeparator = nextOlderMsg == null ||
+                                (msgDate != null && nextOlderMsgDate != null && !msgDate.isSameDay(nextOlderMsgDate));
+
+                            return Column(
+                              children: [
+                                if (showSeparator)
+                                  _buildDateSeparator(msgDate),
+                                AnimatedBuilder(
+                                  animation: _swipeController,
+                                  builder: (context, child) {
+                                    final offset = _swipeController.value * -60.0;
+                                    return Stack(
+                                      alignment: Alignment.centerRight,
+                                      clipBehavior: Clip.none,
+                                      children: [
+                                        Transform.translate(
+                                          offset: Offset(offset, 0),
+                                          child: child,
+                                        ),
+                                        Positioned(
+                                          right: -40 + (40 * _swipeController.value), // slide from right edge
+                                          child: Opacity(
+                                            opacity: _swipeController.value,
+                                            child: Text(
+                                              msgDate?.hoursAndMinutes(context) ?? '',
+                                              style: AppTextStyles.fs11w400.copyWith(
+                                                color: AppColors.base700,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ],
                                     );
                                   },
-                                  child: MessageBubble(message: msg, isMe: isMe),
+                                  child: Builder(
+                                    builder: (msgCtx) {
+                                      return Align(
+                                        alignment: isMe ? Alignment.centerRight : Alignment.centerLeft,
+                                        child: GestureDetector(
+                                          onLongPress: () {
+                                            final renderBox = msgCtx.findRenderObject() as RenderBox;
+                                            _showOverlayMenu(
+                                              context: context,
+                                              message: msg,
+                                              renderBox: renderBox,
+                                              isMe: isMe,
+                                            );
+                                          },
+                                          child: MessageBubble(
+                                            message: msg, 
+                                            isMe: isMe,
+                                            animate: msg.id == null || !_initialMessageIds!.contains(msg.id),
+                                          ),
+                                        ),
+                                      );
+                                    },
+                                  ),
                                 ),
-                              );
-                            },
-                          );
-                        },
+                              ],
+                            );
+                          },
+                        ),
                       );
                     },
                   );
@@ -452,19 +611,51 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
       
       
                     Expanded(
-                      child: CustomTextField(
-                        controller: _textController,
-                        hintText: 'Сообщение...',
-                        onFieldSubmitted: (_) => _sendMessage(),
-                      ),
+                      child: _isRecording
+                          ? Container(
+                              height: 48,
+                              padding: const EdgeInsets.symmetric(horizontal: 16),
+                              decoration: BoxDecoration(
+                                color: AppColors.base200,
+                                borderRadius: BorderRadius.circular(24),
+                              ),
+                              child: Row(
+                                children: [
+                                  const CupertinoActivityIndicator(),
+                                  const Gap(12),
+                                  const Text('Запись...', style: TextStyle(color: Colors.red)),
+                                  const Spacer(),
+                                  BouncyButton(
+                                    onTap: _cancelRecording,
+                                    child: const Icon(Icons.close, color: Colors.grey),
+                                  ),
+                                ],
+                              ),
+                            )
+                          : CustomTextField(
+                              controller: _textController,
+                              hintText: 'Сообщение...',
+                              onFieldSubmitted: (_) => _sendMessage(),
+                            ),
                     ),
                     const Gap(8),
-                    BouncyButton(
-                      onTap: _sendMessage,
-                      child: SvgPicture.asset(
-                        Assets.icons.paperPlaneFill.path
-                      )
-                    ),
+                    _hasText
+                        ? BouncyButton(
+                            onTap: _sendMessage,
+                            child: SvgPicture.asset(Assets.icons.paperPlaneFill.path)
+                          )
+                        : GestureDetector(
+                            onLongPressStart: (_) => _startRecording(),
+                            onLongPressEnd: (_) => _stopRecording(),
+                            child: Container(
+                              padding: const EdgeInsets.all(12),
+                              decoration: const BoxDecoration(
+                                color: AppColors.primary,
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Icon(Icons.mic, color: Colors.white, size: 24),
+                            ),
+                          ),
                   ],
                 ),
               ),

@@ -86,6 +86,8 @@ dependencies:
   web_socket_channel: ^3.0.3
   webview_flutter: ^4.13.1
   flutter_callkit_incoming: ^3.0.0
+  record: ^6.2.1
+  audioplayers: ^6.6.0
 
 
 dev_dependencies:

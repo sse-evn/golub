@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
@@ -53,11 +54,47 @@ class MessagesCubit extends Cubit<MessagesState> {
     _repository.wsService.sendMessage(text: text.trim(), conversationId: conversationId);
   }
 
-  void deleteMessage(int messageId) {
-    // Local deletion for now, since backend might not support it yet
-    _messages.removeWhere((m) => m.id == messageId);
+  Future<void> sendVoiceMessage(String filePath, int conversationId) async {
+    try {
+      final file = File(filePath);
+      final newMessage = await _repository.sendVoiceMessage(
+        conversationId: conversationId, 
+        voiceFile: file,
+      );
+      
+      final exists = _messages.any((m) => m.id == newMessage.id);
+      if (!exists) {
+        _messages = [..._messages, newMessage];
+        if (_currentUserId != null) {
+          emit(MessagesState.success(messages: _messages, currentUserId: _currentUserId!));
+        }
+      }
+    } catch (e) {
+      // Failed to send voice message
+    }
+  }
+
+  Future<void> deleteMessage(int messageId) async {
+    // Save the message in case the API call fails
+    final messageIndex = _messages.indexWhere((m) => m.id == messageId);
+    if (messageIndex == -1) return;
+    
+    final messageToDelete = _messages[messageIndex];
+    
+    // Optimistic deletion
+    _messages.removeAt(messageIndex);
     if (_currentUserId != null) {
       emit(MessagesState.success(messages: _messages, currentUserId: _currentUserId!));
+    }
+
+    try {
+      await _repository.deleteMessage(messageId: messageId);
+    } catch (e) {
+      // Revert if failed
+      _messages.insert(messageIndex, messageToDelete);
+      if (_currentUserId != null) {
+        emit(MessagesState.success(messages: _messages, currentUserId: _currentUserId!));
+      }
     }
   }
 

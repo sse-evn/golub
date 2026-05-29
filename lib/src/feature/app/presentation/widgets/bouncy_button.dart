@@ -3,8 +3,14 @@ import 'package:flutter/material.dart';
 class BouncyButton extends StatefulWidget {
   final Widget child;
   final VoidCallback onTap;
+  final double? upperBound;
 
-  const BouncyButton({super.key, required this.child, required this.onTap});
+  const BouncyButton({
+    super.key, 
+    required this.child, 
+    required this.onTap,
+    this.upperBound,
+  });
 
   @override
   State<BouncyButton> createState() => _BouncyButtonState();
@@ -21,7 +27,7 @@ class _BouncyButtonState extends State<BouncyButton> with SingleTickerProviderSt
       vsync: this,
       duration: const Duration(milliseconds: 100),
       lowerBound: 0.0,
-      upperBound: 0.1,
+      upperBound: widget.upperBound ?? 0.1,
     )..addListener(() {
         setState(() {
           _scale = 1 - _controller.value;
