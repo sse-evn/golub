@@ -1,3 +1,5 @@
 {
-  "lang": "ru"
+  "lang": "ru",
+  "today": "Сегодня",
+  "yesterday": "Вчера"
 }

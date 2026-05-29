@@ -33,12 +33,15 @@ class MessagesCubit extends Cubit<MessagesState> {
       _repository.wsService.connect(token: token, conversationId: conversationId);
 
       _wsSub = _repository.wsService.messageStream.listen((newMessage) {
-        final exists = _messages.any((m) => m.id == newMessage.id);
-        if (!exists) {
+        final index = _messages.indexWhere((m) => m.id == newMessage.id);
+        if (index != -1) {
+          final newMessages = List<MessageDTO>.from(_messages);
+          newMessages[index] = newMessage;
+          _messages = newMessages;
+          emit(MessagesState.success(messages: _messages, currentUserId: _currentUserId!));
+        } else {
           _messages = [..._messages, newMessage];
           emit(MessagesState.success(messages: _messages, currentUserId: _currentUserId!));
-          // Backend doesn't have markAsRead endpoint yet
-          // _repository.markAsRead(conversationId: conversationId).catchError((_) {});
         }
       });
       
@@ -94,6 +97,30 @@ class MessagesCubit extends Cubit<MessagesState> {
       _messages.insert(messageIndex, messageToDelete);
       if (_currentUserId != null) {
         emit(MessagesState.success(messages: _messages, currentUserId: _currentUserId!));
+      }
+    }
+  }
+
+  Future<void> editMessage(int messageId, String newText) async {
+    final messageIndex = _messages.indexWhere((m) => m.id == messageId);
+    if (messageIndex == -1) return;
+
+    final oldMessage = _messages[messageIndex];
+    final newMessage = oldMessage.copyWith(text: newText);
+
+    // Optimistic update
+    _messages[messageIndex] = newMessage;
+    if (_currentUserId != null) {
+      emit(MessagesState.success(messages: List.from(_messages), currentUserId: _currentUserId!));
+    }
+
+    try {
+      await _repository.editMessage(messageId: messageId, text: newText);
+    } catch (e) {
+      // Revert if failed
+      _messages[messageIndex] = oldMessage;
+      if (_currentUserId != null) {
+        emit(MessagesState.success(messages: List.from(_messages), currentUserId: _currentUserId!));
       }
     }
   }

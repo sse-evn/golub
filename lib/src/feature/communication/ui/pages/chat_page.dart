@@ -21,6 +21,7 @@ import 'package:golub/src/feature/app/presentation/widgets/bouncy_button.dart';
 import 'package:golub/src/feature/app/presentation/widgets/custom_appbar_widget.dart';
 import 'package:golub/src/feature/auth/models/response/user_dto.dart';
 import 'package:golub/src/feature/communication/cubit/messages_cubit.dart';
+import 'package:golub/src/feature/communication/cubit/call_cubit.dart';
 import 'package:golub/src/feature/communication/models/chat_dto.dart';
 import 'package:golub/src/feature/communication/models/message_dto.dart';
 import 'package:golub/src/feature/communication/ui/widgets/message_bubble.dart';
@@ -54,9 +55,12 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver, Ticker
   final ValueNotifier<bool> _isOverlayVisible = ValueNotifier(false);
 
   final TextEditingController _textController = TextEditingController();
+  final FocusNode _focusNode = FocusNode();
   final ScrollController _scrollController = ScrollController();
   late final MessagesCubit _cubit;
   Set<int>? _initialMessageIds;
+
+  MessageDTO? _editingMessage;
 
   final _record = AudioRecorder();
   bool _isRecording = false;
@@ -194,9 +198,8 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver, Ticker
                             alignment:
                                 !isMe ? Alignment.topLeft : Alignment.topRight,
                             child: Container(
-                              width: 180,
                               decoration: BoxDecoration(
-                                color: Colors.white.withOpacity(0.95),
+                                color: const Color.fromARGB(255, 46, 46, 52),
                                 borderRadius: BorderRadius.circular(16),
                                 boxShadow: [
                                   BoxShadow(
@@ -210,26 +213,40 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver, Ticker
                                 mainAxisSize: MainAxisSize.min,
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  _buildMenuItem(
-                                    icon: Icons.copy_rounded,
-                                    text: 'Копировать',
-                                    onTap: () {
-                                      Clipboard.setData(
-                                        ClipboardData(
-                                          text: message.text ?? '',
-                                        ),
-                                      );
-                                      
-                                      Toaster.success(context, message: 'Текст скопирован');
-                                      _removeOverlay();
-                                    },
-                                  ),
+                                  if (message.voiceUrl == null || message.voiceUrl!.isEmpty)
+                                    _buildMenuItem(
+                                      icon: Icons.copy_rounded,
+                                      text: 'Копировать',
+                                      onTap: () {
+                                        Clipboard.setData(
+                                          ClipboardData(
+                                            text: message.text ?? '',
+                                          ),
+                                        );
+                                        
+                                        Toaster.success(context, message: 'Текст скопирован');
+                                        _removeOverlay();
+                                      },
+                                    ),
                                   if (isMe) ...[
-                                    const Divider(height: 1),
+                                    if (message.voiceUrl == null || message.voiceUrl!.isEmpty)
+                                      _buildMenuItem(
+                                        icon: Icons.edit_rounded,
+                                        text: 'Редактировать',
+                                        onTap: () {
+                                          _removeOverlay();
+                                          if (message.id != null) {
+                                            setState(() {
+                                              _editingMessage = message;
+                                              _textController.text = message.text ?? '';
+                                            });
+                                            FocusScope.of(context).requestFocus(_focusNode);
+                                          }
+                                        },
+                                      ),
                                     _buildMenuItem(
                                       icon: Icons.delete_rounded,
                                       text: 'Удалить',
-                                      isDanger: true,
                                       onTap: () {
                                         _removeOverlay();
                                         if (message.id != null) {
@@ -263,7 +280,6 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver, Ticker
     required IconData icon,
     required String text,
     required VoidCallback onTap,
-    bool isDanger = false,
   }) {
     return InkWell(
       onTap: onTap,
@@ -274,14 +290,14 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver, Ticker
             Icon(
               icon,
               size: 20,
-              color: isDanger ? Colors.red : Colors.black87,
+              color: Colors.white,
             ),
             const SizedBox(width: 12),
             Text(
               text,
-              style: TextStyle(
+              style: const TextStyle(
                 fontSize: 16,
-                color: isDanger ? Colors.red : Colors.black87,
+                color: Colors.white,
               ),
             ),
           ],
@@ -307,7 +323,14 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver, Ticker
   void _sendMessage() {
     final text = _textController.text;
     if (text.trim().isNotEmpty && widget.chat.conversationId != null) {
-      _cubit.sendMessage(text, widget.chat.conversationId!);
+      if (_editingMessage != null) {
+        _cubit.editMessage(_editingMessage!.id!, text);
+        setState(() {
+          _editingMessage = null;
+        });
+      } else {
+        _cubit.sendMessage(text, widget.chat.conversationId!);
+      }
       _textController.clear();
       _scrollToBottom();
     }
@@ -392,6 +415,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver, Ticker
     _positionNotifier.dispose();
     _isOverlayVisible.dispose();
     _textController.dispose();
+    _focusNode.dispose();
     _scrollController.dispose();
     _swipeController.dispose();
     super.dispose();
@@ -454,8 +478,87 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver, Ticker
               actions: [
                 const Gap(16),
                 BouncyButton(
-                  onTap: () {},
-                  child: const Icon(Icons.more_vert_rounded),
+                  onTap: () {
+                    final partnerId = widget.chat.partnerId;
+                    if (partnerId != null && widget.chat.conversationId != null) {
+                      context.read<CallCubit>().startCall(
+                        widget.chat.conversationId!,
+                        partnerId,
+                        hasVideo: true,
+                      );
+                    }
+                  },
+                  child: const Icon(Icons.call_rounded, size: 24),
+                ),
+                const Gap(16),
+                Builder(
+                  builder: (buttonContext) {
+                    return BouncyButton(
+                      onTap: () {
+                        final RenderBox button = buttonContext.findRenderObject() as RenderBox;
+                        final RenderBox overlay = Navigator.of(context).overlay!.context.findRenderObject() as RenderBox;
+                        final position = RelativeRect.fromRect(
+                          Rect.fromPoints(
+                            button.localToGlobal(Offset.zero, ancestor: overlay),
+                            button.localToGlobal(button.size.bottomRight(Offset.zero), ancestor: overlay),
+                          ),
+                          Offset.zero & overlay.size,
+                        );
+                        
+                        showMenu<String>(
+                          context: context,
+                          position: position.shift(const Offset(0, 30)),
+                          clipBehavior: Clip.hardEdge,
+                          menuPadding: EdgeInsets.zero,
+                          color: const Color.fromARGB(255, 46, 46, 52),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                          items: [
+                            const PopupMenuItem<String>(
+                              value: 'call',
+                              child: Row(
+                                children: [
+                                  Icon(Icons.videocam_rounded, color: Colors.white, size: 20),
+                                  Gap(12),
+                                  Text('Видеозвонок', style: TextStyle(color: Colors.white, fontSize: 16)),
+                                ],
+                              ),
+                            ),
+                            // const PopupMenuItem<String>(
+                            //   value: 'search',
+                            //   child: Row(
+                            //     children: [
+                            //       Icon(Icons.search_rounded, color: Colors.white, size: 20),
+                            //       Gap(12),
+                            //       Text('Поиск', style: TextStyle(color: Colors.white, fontSize: 16)),
+                            //     ],
+                            //   ),
+                            // ),
+                            // const PopupMenuItem<String>(
+                            //   value: 'clear',
+                            //   child: Row(
+                            //     children: [
+                            //       Icon(Icons.cleaning_services_rounded, color: Colors.white, size: 20),
+                            //       Gap(12),
+                            //       Text('Очистить историю', style: TextStyle(color: Colors.white, fontSize: 16)),
+                            //     ],
+                            //   ),
+                            // ),
+                            // const PopupMenuItem<String>(
+                            //   value: 'delete',
+                            //   child: Row(
+                            //     children: [
+                            //       Icon(Icons.delete_rounded, color: Colors.redAccent, size: 20),
+                            //       Gap(12),
+                            //       Text('Удалить чат', style: TextStyle(color: Colors.redAccent, fontSize: 16)),
+                            //     ],
+                            //   ),
+                            // ),
+                          ],
+                        ).then((value) {});
+                      },
+                      child: const Icon(Icons.more_vert_rounded, color: Colors.white),
+                    );
+                  }
                 ),
               ],
             ),
@@ -595,69 +698,171 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver, Ticker
             SafeArea(
               top: false,
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                child: Row(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).scaffoldBackgroundColor,
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withOpacity(0.05),
+                      offset: const Offset(0, -1),
+                      blurRadius: 10,
+                    )
+                  ]
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-              
+                    if (_editingMessage != null)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8, left: 12, right: 12),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.edit_rounded, color: AppColors.primary, size: 20),
+                            const Gap(8),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Text(
+                                    'Редактирование',
+                                    style: TextStyle(
+                                      color: AppColors.primary,
+                                      fontWeight: FontWeight.w600,
+                                      fontSize: 14,
+                                    ),
+                                  ),
+                                  Text(
+                                    _editingMessage!.text ?? '',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      color: Colors.white70,
+                                      fontSize: 13,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            BouncyButton(
+                              onTap: () {
+                                setState(() {
+                                  _editingMessage = null;
+                                  _textController.clear();
+                                });
+                              },
+                              child: const Icon(Icons.close_rounded, color: Colors.white54, size: 20),
+                            ),
+                          ],
+                        ),
+                      ),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      // mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
                     // BouncyButton(
-                    //   onTap: () {},
-                    //   child: SvgPicture.asset(
-                    //     Assets.icons.paperclip.path,
-                    //     color: Colors.white,
-                    //     width: 24,
-                    //     height: 24,
+                    //   onTap: () {
+                    //   },
+                    //   child: Container(
+                    //     height: 44,
+                    //     width: 44,
+                    //     alignment: Alignment.center,
+                    //     child: SvgPicture.asset(
+                    //       Assets.icons.paperclip.path,
+                    //       colorFilter: const ColorFilter.mode(Colors.white54, BlendMode.srcIn),
+                    //       width: 24,
+                    //       height: 24,
+                    //     ),
                     //   ),
                     // ),
-      
-      
+                    const Gap(4),
                     Expanded(
                       child: _isRecording
                           ? Container(
-                              height: 48,
+                              height: 44,
                               padding: const EdgeInsets.symmetric(horizontal: 16),
                               decoration: BoxDecoration(
-                                color: AppColors.base200,
-                                borderRadius: BorderRadius.circular(24),
+                                color: const Color(0xFF292929),
+                                borderRadius: BorderRadius.circular(22),
                               ),
                               child: Row(
                                 children: [
-                                  const CupertinoActivityIndicator(),
-                                  const Gap(12),
-                                  const Text('Запись...', style: TextStyle(color: Colors.red)),
+                                  const Icon(Icons.mic, color: Colors.redAccent, size: 20),
+                                  const Gap(8),
+                                  const Text('Запись...', style: TextStyle(color: Colors.white, fontSize: 16)),
                                   const Spacer(),
                                   BouncyButton(
                                     onTap: _cancelRecording,
-                                    child: const Icon(Icons.close, color: Colors.grey),
+                                    child: const Icon(Icons.close_rounded, color: Colors.white54, size: 20),
                                   ),
                                 ],
                               ),
                             )
-                          : CustomTextField(
-                              controller: _textController,
-                              hintText: 'Сообщение...',
-                              onFieldSubmitted: (_) => _sendMessage(),
+                          : Container(
+                              constraints: const BoxConstraints(minHeight: 44, maxHeight: 120),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF292929),
+                                borderRadius: BorderRadius.circular(22),
+                              ),
+                              child: CustomTextField(
+                                controller: _textController,
+                                focusNode: _focusNode,
+                                hintText: 'Сообщение...',
+                                hintStyle: const TextStyle(color: Colors.white54, fontSize: 16),
+                                textStyle: const TextStyle(color: Colors.white, fontSize: 16),
+                                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                                fillColor: Colors.transparent,
+                                enabledBorder: InputBorder.none,
+                                focusedBorder: InputBorder.none,
+                                cursorColor: AppColors.primary,
+                                minLines: 1,
+                                maxLines: 5,
+                                textCapitalization: TextCapitalization.sentences,
+                                textInputAction: TextInputAction.newline,
+                              ),
                             ),
                     ),
                     const Gap(8),
-                    _hasText
-                        ? BouncyButton(
-                            onTap: _sendMessage,
-                            child: SvgPicture.asset(Assets.icons.paperPlaneFill.path)
-                          )
-                        : GestureDetector(
-                            onLongPressStart: (_) => _startRecording(),
-                            onLongPressEnd: (_) => _stopRecording(),
-                            child: Container(
-                              padding: const EdgeInsets.all(12),
-                              decoration: const BoxDecoration(
-                                color: AppColors.primary,
-                                shape: BoxShape.circle,
+                    AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 200),
+                      transitionBuilder: (child, animation) => ScaleTransition(scale: animation, child: child),
+                      child: _hasText
+                          ? BouncyButton(
+                              key: const ValueKey('send'),
+                              onTap: _sendMessage,
+                              child: Container(
+                                height: 44,
+                                width: 44,
+                                decoration: const BoxDecoration(
+                                  color: AppColors.primary,
+                                  shape: BoxShape.circle,
+                                ),
+                                alignment: Alignment.center,
+                                child: SvgPicture.asset(
+                                  Assets.icons.paperPlaneFill.path,
+                                  colorFilter: const ColorFilter.mode(Colors.white, BlendMode.srcIn),
+                                  width: 20,
+                                  height: 20,
+                                ),
                               ),
-                              child: const Icon(Icons.mic, color: Colors.white, size: 24),
+                            )
+                          : GestureDetector(
+                              key: const ValueKey('mic'),
+                              onLongPressStart: (_) => _startRecording(),
+                              onLongPressEnd: (_) => _stopRecording(),
+                              child: Container(
+                                height: 44,
+                                width: 44,
+                                decoration: const BoxDecoration(
+                                  color: AppColors.primary,
+                                  shape: BoxShape.circle,
+                                ),
+                                alignment: Alignment.center,
+                                child: const Icon(Icons.mic, color: Colors.white, size: 24),
+                              ),
                             ),
-                          ),
+                    ),
                   ],
-                ),
+                ),])
               ),
             )
           ],

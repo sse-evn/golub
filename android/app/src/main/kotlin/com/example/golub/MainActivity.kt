@@ -1,4 +1,4 @@
-package com.example.golub
+package golub.kz
 
 import io.flutter.embedding.android.FlutterActivity
 

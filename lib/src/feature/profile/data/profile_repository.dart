@@ -1,5 +1,4 @@
 import 'package:golub/src/feature/auth/models/request/user_payload.dart';
-import 'package:golub/src/feature/profile/models/document_dto.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:golub/src/core/rest_client/models/basic_response.dart';
 import 'package:golub/src/feature/auth/models/response/user_dto.dart';
@@ -23,12 +22,6 @@ abstract interface class IProfileRepository {
 
   Future<BasicResponse> logout();
 
-  // Настройки уведомлений
-  Future<bool> getNotificationSettings();
-  Future<void> updateNotificationSettings(bool enabled);
-
-  // Получить документы
-  Future<List<DocumentDTO>> getDocuments();
 }
 
 class ProfileRepositoryImpl implements IProfileRepository {
@@ -92,33 +85,6 @@ class ProfileRepositoryImpl implements IProfileRepository {
   Future<BasicResponse> logout() async {
     try {
       return await _remoteDS.logOut();
-    } catch (e) {
-      rethrow;
-    }
-  }
-
-  @override
-  Future<bool> getNotificationSettings() async {
-    try {
-      return await _remoteDS.getNotificationSettings();
-    } catch (e) {
-      rethrow;
-    }
-  }
-
-  @override
-  Future<void> updateNotificationSettings(bool enabled) async {
-    try {
-      return await _remoteDS.updateNotificationSettings(enabled);
-    } catch (e) {
-      rethrow;
-    }
-  }
-
-  @override
-  Future<List<DocumentDTO>> getDocuments() async {
-    try {
-      return await _remoteDS.getDocuments();
     } catch (e) {
       rethrow;
     }

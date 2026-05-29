@@ -10,4 +10,10 @@ class AppLocalizationsKk extends AppLocalizations {
 
   @override
   String get lang => 'kk';
+
+  @override
+  String get today => 'Бүгін';
+
+  @override
+  String get yesterday => 'Кеше';
 }

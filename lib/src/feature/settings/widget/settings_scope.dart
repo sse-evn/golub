@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:golub/src/core/utils/extensions/context_extension.dart';
 import 'package:golub/src/feature/app/bloc/app_bloc.dart';
+import 'package:golub/src/feature/communication/cubit/call_cubit.dart';
 import 'package:golub/src/feature/app/initialization/widget/dependencies_scope.dart';
 import 'package:golub/src/feature/settings/bloc/app_settings_bloc.dart';
 import 'package:golub/src/feature/settings/model/app_settings.dart';
@@ -75,7 +76,12 @@ class _SettingsScopeState extends State<SettingsScope> {
                 profileRepository: context.repository.profileRepository,
               ),
             ),
-
+            BlocProvider(
+              create: (context) => CallCubit(
+                callRepository: context.repository.callRepository,
+                authRepository: context.repository.authRepository,
+              )..init(),
+            ),
             
           ],
           child: _InheritedSettings(

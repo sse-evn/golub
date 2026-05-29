@@ -215,7 +215,7 @@ extension DateTimeExtension on DateTime? {
     if (this!.day == today.day && this!.month == today.month && this!.year == today.year) {
       return DateFormat('HH:mm', context.localized.lang).format(this!);
     } else if (this!.day == yesterday.day && this!.month == yesterday.month && this!.year == yesterday.year) {
-      return 'context.localized.yesterday'.toLowerCase();
+      return context.localized.yesterday.toLowerCase();
     } else {
       return DateFormat('d MMMM', context.localized.lang).format(this!);
     }
@@ -230,9 +230,9 @@ extension DateTimeExtension on DateTime? {
     final yesterday = DateTime.now().subtract(const Duration(days: 1));
 
     if (this!.day == today.day && this!.month == today.month && this!.year == today.year) {
-      return 'Сегодня';
+      return context.localized.today;
     } else if (this!.day == yesterday.day && this!.month == yesterday.month && this!.year == yesterday.year) {
-      return 'Вчера';
+      return context.localized.yesterday;
     } else {
       return DateFormat.yMMMd(context.localized.lang).format(this!);
     }

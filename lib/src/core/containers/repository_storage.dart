@@ -2,6 +2,9 @@ import 'package:golub/src/core/constant/constants.dart';
 import 'package:golub/src/feature/communication/data/chat_ws_service.dart';
 import 'package:golub/src/feature/communication/data/communication_remote_ds.dart';
 import 'package:golub/src/feature/communication/data/communication_repository.dart';
+import 'package:golub/src/feature/communication/data/call_ws_service.dart';
+import 'package:golub/src/feature/communication/data/webrtc_ws_service.dart';
+import 'package:golub/src/feature/communication/data/call_repository.dart';
 import 'package:golub/src/feature/settings/data/app_settings_datasource.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -15,6 +18,8 @@ import 'package:golub/src/feature/auth/data/auth_repository.dart';
 import 'package:golub/src/feature/auth/database/auth_dao.dart';
 import 'package:golub/src/feature/profile/data/profile_remote_ds.dart';
 import 'package:golub/src/feature/profile/data/profile_repository.dart';
+import 'package:golub/src/feature/friends/data/friends_remote_ds.dart';
+import 'package:golub/src/feature/friends/data/friends_repository.dart';
 
 
 const String _baseUrl = Constants.baseUrl;
@@ -36,11 +41,14 @@ abstract class IRepositoryStorage {
   IAuthRepository get authRepository;
   IProfileRepository get profileRepository;
   ICommunicationRepository get communicationRepository;
+  IFriendsRepository get friendsRepository;
+  ICallRepository get callRepository;
 
   // Data sources
   IAuthRemoteDS get authRemoteDS;
   IProfileRemoteDS get profileRemoteDS;
   ICommunicationRemoteDS get communicationRemoteDS;
+  IFriendsRemoteDS get friendsRemoteDS;
 
 
   void close();
@@ -63,6 +71,8 @@ class RepositoryStorage implements IRepositoryStorage {
   Future<void> close() async {
     _restClient = null;
     _chatWebSocketService?.dispose();
+    _callRepository?.callWSService.dispose();
+    _callRepository?.webrtcWSService.dispose();
   }
 
   ///
@@ -109,7 +119,18 @@ class RepositoryStorage implements IRepositoryStorage {
   );
   ICommunicationRepository? _communicationRepository;
 
+  @override
+  IFriendsRepository get friendsRepository => _friendsRepository ??= FriendsRepositoryImpl(
+        remoteDS: friendsRemoteDS,
+  );
+  IFriendsRepository? _friendsRepository;
 
+  @override
+  ICallRepository get callRepository => _callRepository ??= CallRepositoryImpl(
+        callWSService: CallWSServiceImpl(),
+        webrtcWSService: WebRTCWSServiceImpl(),
+  );
+  ICallRepository? _callRepository;
 
   ///
   /// Remote datasources
@@ -126,6 +147,11 @@ class RepositoryStorage implements IRepositoryStorage {
 
   @override
   ICommunicationRemoteDS get communicationRemoteDS => CommunicationRemoteDSImpl(
+        restClient: restClient,
+  );
+
+  @override
+  IFriendsRemoteDS get friendsRemoteDS => FriendsRemoteDSImpl(
         restClient: restClient,
   );
 

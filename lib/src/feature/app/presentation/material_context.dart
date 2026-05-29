@@ -3,6 +3,7 @@ import 'package:golub/src/core/constant/localization/localization.dart';
 import 'package:golub/src/core/theme/resources.dart';
 import 'package:golub/src/feature/app/presentation/widgets/app_router_builder.dart';
 import 'package:golub/src/feature/app/router/app_router.dart';
+import 'package:golub/src/feature/communication/ui/widgets/global_call_listener.dart';
 import 'package:golub/src/feature/settings/widget/settings_scope.dart';
 
 /// [MaterialContext] is an entry point to the material context.
@@ -38,9 +39,8 @@ class MaterialContext extends StatelessWidget {
         //   minScaleFactor: 1,
         //   child: LoaderOverlay(child: child!),
         // ),
-        builder: (context, child) =>
-            //  if (kDebugMode) child = _ChildWidget(router: router, child: child!);
-            MediaQuery(
+        builder: (context, child) => GlobalCallListener(
+            child: MediaQuery(
           // key: _globalKey,
           data: mediaQueryData.copyWith(
             textScaler: TextScaler.linear(
@@ -50,7 +50,7 @@ class MaterialContext extends StatelessWidget {
             ),
           ),
           child: child!,
-        ),
+        )),
       ),
     );
   }

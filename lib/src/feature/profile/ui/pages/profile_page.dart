@@ -1,20 +1,14 @@
 // ignore_for_file: deprecated_member_use
 
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:golub/src/core/gen/assets.gen.dart';
 import 'package:golub/src/core/presentation/widgets/other/custom_loading_overlay_widget.dart';
 import 'package:golub/src/core/theme/resources.dart';
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/svg.dart';
 import 'package:gap/gap.dart';
-import 'package:golub/src/core/utils/extensions/context_extension.dart';
-import 'package:golub/src/core/utils/extensions/string_extension.dart';
-import 'package:golub/src/feature/app/router/app_router.dart';
 import 'package:golub/src/feature/profile/bloc/profile_bloc.dart';
-import 'package:golub/src/feature/profile/ui/widgets/change_language_bottom_sheet.dart';
 import 'package:loader_overlay/loader_overlay.dart';
 
 @RoutePage()
@@ -26,22 +20,6 @@ class ProfilePage extends StatefulWidget {
 }
 
 class _ProfilePageState extends State<ProfilePage> {
-
-
-
-  String _getLanguage(String lang) {
-    switch (lang) {
-      case "kk":
-        return "Қазақша";
-      case "ru":
-        return "Русский";
-      case "en":
-        return "English";
-      default:
-        return "Русский";
-    }
-  }
-
 
   ///
   /// UI

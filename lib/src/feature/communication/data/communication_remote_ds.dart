@@ -4,13 +4,29 @@ import 'package:golub/src/core/rest_client/rest_client.dart';
 import 'package:golub/src/core/utils/talker_logger_util.dart';
 import 'package:golub/src/feature/communication/models/chat_dto.dart';
 import 'package:golub/src/feature/communication/models/message_dto.dart';
+import 'package:golub/src/feature/auth/models/response/user_dto.dart';
 
 abstract interface class ICommunicationRemoteDS {
+  /// Получить список всех диалогов пользователя.
   Future<List<ChatDTO>> getConversations();
+
+  /// Получить список сообщений для конкретного диалога.
   Future<List<MessageDTO>> getMessages({required int conversationId});
+
+  /// Отметить сообщения в диалоге как прочитанные.
   Future<void> markAsRead({required int conversationId});
+
+  /// Удалить сообщение по его идентификатору.
   Future<void> deleteMessage({required int messageId});
+
+  /// Отредактировать текст сообщения.
+  Future<void> editMessage({required int messageId, required String text});
+
+  /// Отправить голосовое сообщение в диалог.
   Future<MessageDTO> sendVoiceMessage({required int conversationId, required File voiceFile});
+
+  /// Поиск пользователей по их имени пользователя (username) или отображаемому имени.
+  Future<List<UserDTO>> searchUsers({required String query});
 }
 
 class CommunicationRemoteDSImpl implements ICommunicationRemoteDS {
@@ -75,6 +91,19 @@ class CommunicationRemoteDSImpl implements ICommunicationRemoteDS {
   }
 
   @override
+  Future<void> editMessage({required int messageId, required String text}) async {
+    try {
+      await restClient.put(
+        '/messages/$messageId',
+        body: {'text': text},
+      );
+    } catch (e, st) {
+      TalkerLoggerUtil.talker.error('#editMessage - $e', e, st);
+      rethrow;
+    }
+  }
+
+  @override
   Future<MessageDTO> sendVoiceMessage({required int conversationId, required File voiceFile}) async {
     try {
       final formData = FormData.fromMap({
@@ -88,6 +117,26 @@ class CommunicationRemoteDSImpl implements ICommunicationRemoteDS {
       return MessageDTO.fromJson(data as Map<String, dynamic>);
     } catch (e, st) {
       TalkerLoggerUtil.talker.error('#sendVoiceMessage - $e', e, st);
+      rethrow;
+    }
+  }
+
+  @override
+  Future<List<UserDTO>> searchUsers({required String query}) async {
+    try {
+      final response = await restClient.get(
+        '/users/search',
+        queryParams: {'q': query},
+      );
+      final dynamic listData = response['data'] ?? response;
+      if (listData is List) {
+        return listData
+            .map((json) => UserDTO.fromJson(json as Map<String, dynamic>))
+            .toList();
+      }
+      return [];
+    } catch (e, st) {
+      TalkerLoggerUtil.talker.error('#searchUsers - $e', e, st);
       rethrow;
     }
   }

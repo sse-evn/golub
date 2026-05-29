@@ -1,3 +1,5 @@
 {
-  "lang": "en"
+  "lang": "en",
+  "today": "Today",
+  "yesterday": "Yesterday"
 }

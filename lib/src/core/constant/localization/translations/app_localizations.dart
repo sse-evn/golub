@@ -105,6 +105,18 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'ru'**
   String get lang;
+
+  /// No description provided for @today.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сегодня'**
+  String get today;
+
+  /// No description provided for @yesterday.
+  ///
+  /// In ru, this message translates to:
+  /// **'Вчера'**
+  String get yesterday;
 }
 
 class _AppLocalizationsDelegate

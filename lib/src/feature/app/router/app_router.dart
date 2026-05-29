@@ -7,6 +7,7 @@ import 'package:golub/src/feature/app/presentation/pages/temp_page.dart';
 import 'package:golub/src/feature/communication/models/chat_dto.dart';
 import 'package:golub/src/feature/communication/ui/pages/chat_page.dart';
 import 'package:golub/src/feature/communication/ui/pages/chats_page.dart';
+import 'package:golub/src/feature/communication/ui/pages/search_page.dart';
 import 'package:golub/src/feature/friends/ui/pages/friends_page.dart';
 import 'package:golub/src/feature/profile/ui/profile.dart';
 
@@ -61,6 +62,7 @@ class AppRouter extends RootStackRouter {
     ///
     AutoRoute(page: ChatsRoute.page),
     AutoRoute(page: ChatRoute.page),
+    AutoRoute(page: SearchRoute.page),
 
 
     ///

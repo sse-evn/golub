@@ -10,4 +10,10 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get lang => 'ru';
+
+  @override
+  String get today => 'Сегодня';
+
+  @override
+  String get yesterday => 'Вчера';
 }

@@ -6,7 +6,9 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:golub/src/core/gen/assets.gen.dart';
 import 'package:golub/src/core/theme/resources.dart';
 import 'package:golub/src/feature/app/presentation/widgets/bouncy_button.dart';
+import 'package:golub/src/feature/app/router/app_router.dart';
 import 'package:golub/src/feature/communication/cubit/chats_cubit.dart';
+import 'package:golub/src/feature/communication/ui/pages/search_page.dart';
 import 'package:pull_to_refresh/pull_to_refresh.dart';
 import 'package:golub/src/core/utils/extensions/context_extension.dart';
 
@@ -83,7 +85,9 @@ class _ChatsPageState extends State<ChatsPage> {
             ),
             actions: [
               BouncyButton(
-                onTap: () {},
+                onTap: () {
+                  context.router.push(const SearchRoute());
+                },
                 child: SvgPicture.asset(
                   Assets.icons.search.path,
                   color: Colors.white,

@@ -265,8 +265,7 @@ class _AudioPlayerWidgetState extends State<_AudioPlayerWidget> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    final color = widget.isMe ? Colors.white : AppColors.primary;
+  Widget build(BuildContext context) { 
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -280,17 +279,17 @@ class _AudioPlayerWidgetState extends State<_AudioPlayerWidget> {
             }
           },
           child: _isLoading 
-            ? SizedBox(
+            ? const SizedBox(
                 width: 36, 
                 height: 36, 
                 child: Padding(
-                  padding: const EdgeInsets.all(8.0),
-                  child: CupertinoActivityIndicator(color: color),
+                  padding: EdgeInsets.all(8.0),
+                  child: CupertinoActivityIndicator(color: Colors.white),
                 )
               )
             : Icon(
                 _isPlaying ? Icons.pause_circle_filled_rounded : Icons.play_circle_filled_rounded,
-                color: color,
+                color: Colors.white,
                 size: 36,
               ),
         ),
@@ -303,15 +302,15 @@ class _AudioPlayerWidgetState extends State<_AudioPlayerWidget> {
               height: 4,
               child: LinearProgressIndicator(
                 value: _duration.inMilliseconds > 0 ? _position.inMilliseconds / _duration.inMilliseconds : 0.0,
-                backgroundColor: color.withValues(alpha: 0.3),
-                valueColor: AlwaysStoppedAnimation<Color>(color),
+                backgroundColor: Colors.white.withValues(alpha: 0.3),
+                valueColor: const AlwaysStoppedAnimation<Color>(Colors.white),
               ),
             ),
             const SizedBox(height: 6),
             Text(
               _formatDuration(_position.inSeconds > 0 ? _position : _duration),
-              style: TextStyle(
-                color: color,
+              style: const TextStyle(
+                color: Colors.white,
                 fontSize: 10,
               ),
             ),

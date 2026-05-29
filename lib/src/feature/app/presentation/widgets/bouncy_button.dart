@@ -1,14 +1,14 @@
 import 'package:flutter/material.dart';
 
 class BouncyButton extends StatefulWidget {
-  final Widget child;
   final VoidCallback onTap;
+  final Widget child;
   final double? upperBound;
 
   const BouncyButton({
     super.key, 
-    required this.child, 
     required this.onTap,
+    required this.child, 
     this.upperBound,
   });
 
