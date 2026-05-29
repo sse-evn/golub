@@ -338,10 +338,14 @@ class CallCubit extends Cubit<CallState> {
       });
 
       _localRenderer.srcObject = _localStream;
-      if (hasVideo) {
-        Helper.setSpeakerphoneOn(true);
-      } else {
-        Helper.setSpeakerphoneOn(true); // Always on for testing, or standard call routing.
+      try {
+        if (hasVideo) {
+          Helper.setSpeakerphoneOn(true).catchError((_) {});
+        } else {
+          Helper.setSpeakerphoneOn(true).catchError((_) {}); // Always on for testing, or standard call routing.
+        }
+      } catch (_) {
+        // Ignore on unsupported platforms
       }
       for (final track in _localStream!.getTracks()) {
         await _peerConnection!.addTrack(track, _localStream!);
@@ -403,14 +407,20 @@ class CallCubit extends Cubit<CallState> {
   }
 
   void _endCall() {
-    _localStream?.getTracks().forEach((track) => track.stop());
-    _localStream?.dispose();
+    try {
+      _localStream?.getTracks().forEach((track) => track.stop());
+      _localStream?.dispose().catchError((_) {});
+    } catch (_) {}
     _localStream = null;
 
-    _remoteStream?.dispose();
+    try {
+      _remoteStream?.dispose().catchError((_) {});
+    } catch (_) {}
     _remoteStream = null;
 
-    _peerConnection?.close();
+    try {
+      _peerConnection?.close().catchError((_) {});
+    } catch (_) {}
     _peerConnection = null;
 
     _localRenderer.srcObject = null;
