@@ -1,7 +1,8 @@
 import 'dart:async';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
+import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:golub/src/feature/auth/data/auth_repository.dart';
 import 'package:golub/src/feature/communication/data/call_repository.dart';
 import 'package:golub/src/feature/communication/models/call_signaling_dto.dart';
@@ -45,14 +46,14 @@ class CallCubit extends Cubit<CallState> {
 
   final ICallRepository _callRepository;
   final IAuthRepository _authRepository;
-  
+
   StreamSubscription? _callSub;
   StreamSubscription? _webrtcSub;
-  
+
   RTCPeerConnection? _peerConnection;
   MediaStream? _localStream;
   MediaStream? _remoteStream;
-  
+
   RTCVideoRenderer _localRenderer = RTCVideoRenderer();
   RTCVideoRenderer _remoteRenderer = RTCVideoRenderer();
 
@@ -70,15 +71,17 @@ class CallCubit extends Cubit<CallState> {
   Future<void> init() async {
     final token = _token;
     if (token == null) return;
-    
+
     await _localRenderer.initialize();
     await _remoteRenderer.initialize();
 
     _callRepository.callWSService.connect(token: token);
     _callRepository.webrtcWSService.connect(token: token);
 
-    _callSub = _callRepository.callWSService.callStream.listen(_handleCallSignal);
-    _webrtcSub = _callRepository.webrtcWSService.webrtcStream.listen(_handleWebRTCSignal);
+    _callSub =
+        _callRepository.callWSService.callStream.listen(_handleCallSignal);
+    _webrtcSub = _callRepository.webrtcWSService.webrtcStream
+        .listen(_handleWebRTCSignal);
   }
 
   void _handleCallSignal(CallSignalingDTO signal) {
@@ -94,7 +97,7 @@ class CallCubit extends Cubit<CallState> {
         ));
         return;
       }
-      
+
       emit(CallState.incomingRinging(
         conversationId: signal.conversationId,
         callerId: signal.fromUserId,
@@ -165,13 +168,15 @@ class CallCubit extends Cubit<CallState> {
     _remoteCandidates.clear();
   }
 
-  Future<void> startCall(int conversationId, int calleeId, {bool hasVideo = true}) async {
+  Future<void> startCall(int conversationId, int calleeId,
+      {bool hasVideo = true}) async {
     final userId = _currentUserId;
     if (userId == null) return;
-    
+
     try {
       final status = await [Permission.camera, Permission.microphone].request();
-      if (status[Permission.camera]!.isDenied || status[Permission.microphone]!.isDenied) return;
+      if (status[Permission.camera]!.isDenied ||
+          status[Permission.microphone]!.isDenied) return;
     } catch (e) {
       // Ignore exception (like MissingPluginException) on platforms where permission_handler is not supported (e.g., Linux desktop).
       // getUserMedia will handle permissions on its own if necessary.
@@ -197,10 +202,12 @@ class CallCubit extends Cubit<CallState> {
       incomingRinging: (convId, callerId, hasVideo) async {
         final userId = _currentUserId;
         if (userId == null) return;
-        
+
         try {
-          final status = await [Permission.camera, Permission.microphone].request();
-          if (status[Permission.camera]!.isDenied || status[Permission.microphone]!.isDenied) return;
+          final status =
+              await [Permission.camera, Permission.microphone].request();
+          if (status[Permission.camera]!.isDenied ||
+              status[Permission.microphone]!.isDenied) return;
         } catch (e) {
           // Ignore unsupported platform exceptions
         }
@@ -260,7 +267,8 @@ class CallCubit extends Cubit<CallState> {
     _endCall();
   }
 
-  Future<void> _startWebRTC(int conversationId, int partnerId, bool hasVideo, {required bool isCaller}) async {
+  Future<void> _startWebRTC(int conversationId, int partnerId, bool hasVideo,
+      {required bool isCaller}) async {
     try {
       _isRemoteDescriptionSet = false;
       _remoteCandidates.clear();
@@ -342,7 +350,8 @@ class CallCubit extends Cubit<CallState> {
         if (hasVideo) {
           Helper.setSpeakerphoneOn(true).catchError((_) {});
         } else {
-          Helper.setSpeakerphoneOn(true).catchError((_) {}); // Always on for testing, or standard call routing.
+          Helper.setSpeakerphoneOn(true).catchError(
+              (_) {}); // Always on for testing, or standard call routing.
         }
       } catch (_) {
         // Ignore on unsupported platforms
