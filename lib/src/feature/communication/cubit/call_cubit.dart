@@ -152,8 +152,13 @@ class CallCubit extends Cubit<CallState> {
     final userId = _currentUserId;
     if (userId == null) return;
     
-    final status = await [Permission.camera, Permission.microphone].request();
-    if (status[Permission.camera]!.isDenied || status[Permission.microphone]!.isDenied) return;
+    try {
+      final status = await [Permission.camera, Permission.microphone].request();
+      if (status[Permission.camera]!.isDenied || status[Permission.microphone]!.isDenied) return;
+    } catch (e) {
+      // Ignore exception (like MissingPluginException) on platforms where permission_handler is not supported (e.g., Linux desktop).
+      // getUserMedia will handle permissions on its own if necessary.
+    }
 
     emit(CallState.outgoingRinging(
       conversationId: conversationId,
@@ -176,8 +181,12 @@ class CallCubit extends Cubit<CallState> {
         final userId = _currentUserId;
         if (userId == null) return;
         
-        final status = await [Permission.camera, Permission.microphone].request();
-        if (status[Permission.camera]!.isDenied || status[Permission.microphone]!.isDenied) return;
+        try {
+          final status = await [Permission.camera, Permission.microphone].request();
+          if (status[Permission.camera]!.isDenied || status[Permission.microphone]!.isDenied) return;
+        } catch (e) {
+          // Ignore unsupported platform exceptions
+        }
 
         await _startWebRTC(convId, callerId, hasVideo, isCaller: false);
 
@@ -290,12 +299,30 @@ class CallCubit extends Cubit<CallState> {
         }
       };
 
+      _peerConnection!.onAddStream = (stream) {
+        if (_remoteStream == null) {
+          _remoteStream = stream;
+          _remoteRenderer.srcObject = _remoteStream;
+          state.maybeMap(
+            inCall: (s) {
+              emit(s.copyWith(remoteStream: _remoteStream));
+            },
+            orElse: () {},
+          );
+        }
+      };
+
       _localStream = await navigator.mediaDevices.getUserMedia({
         'audio': true,
         'video': hasVideo ? {'facingMode': 'user'} : false,
       });
 
       _localRenderer.srcObject = _localStream;
+      if (hasVideo) {
+        Helper.setSpeakerphoneOn(true);
+      } else {
+        Helper.setSpeakerphoneOn(true); // Always on for testing, or standard call routing.
+      }
       for (final track in _localStream!.getTracks()) {
         await _peerConnection!.addTrack(track, _localStream!);
       }
