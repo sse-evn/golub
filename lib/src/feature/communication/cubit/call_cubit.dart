@@ -56,6 +56,9 @@ class CallCubit extends Cubit<CallState> {
   RTCVideoRenderer _localRenderer = RTCVideoRenderer();
   RTCVideoRenderer _remoteRenderer = RTCVideoRenderer();
 
+  List<RTCIceCandidate> _remoteCandidates = [];
+  bool _isRemoteDescriptionSet = false;
+
   int? get _currentUserId {
     return _authRepository.user?.user?.id;
   }
@@ -119,6 +122,8 @@ class CallCubit extends Cubit<CallState> {
         await _peerConnection!.setRemoteDescription(
           RTCSessionDescription(signal.sdp!, 'offer'),
         );
+        _isRemoteDescriptionSet = true;
+        _addQueuedCandidates();
         final answer = await _peerConnection!.createAnswer();
         await _peerConnection!.setLocalDescription(answer);
         _callRepository.webrtcWSService.sendSignal(WebRTCSignalingDTO(
@@ -132,20 +137,32 @@ class CallCubit extends Cubit<CallState> {
         await _peerConnection!.setRemoteDescription(
           RTCSessionDescription(signal.sdp!, 'answer'),
         );
+        _isRemoteDescriptionSet = true;
+        _addQueuedCandidates();
       } else if (signal.type == 'ice') {
-        await _peerConnection!.addCandidate(
-          RTCIceCandidate(
-            signal.candidate!,
-            signal.sdpMid!,
-            signal.sdpMLineIndex!,
-          ),
+        final candidate = RTCIceCandidate(
+          signal.candidate!,
+          signal.sdpMid!,
+          signal.sdpMLineIndex!,
         );
+        if (_isRemoteDescriptionSet) {
+          await _peerConnection!.addCandidate(candidate);
+        } else {
+          _remoteCandidates.add(candidate);
+        }
       } else if (signal.type == 'hangup') {
         _endCall();
       }
     } catch (e) {
       // Print removed
     }
+  }
+
+  Future<void> _addQueuedCandidates() async {
+    for (var candidate in _remoteCandidates) {
+      await _peerConnection?.addCandidate(candidate);
+    }
+    _remoteCandidates.clear();
   }
 
   Future<void> startCall(int conversationId, int calleeId, {bool hasVideo = true}) async {
@@ -245,6 +262,9 @@ class CallCubit extends Cubit<CallState> {
 
   Future<void> _startWebRTC(int conversationId, int partnerId, bool hasVideo, {required bool isCaller}) async {
     try {
+      _isRemoteDescriptionSet = false;
+      _remoteCandidates.clear();
+
       final configuration = <String, dynamic>{
         "iceServers": [
           {
