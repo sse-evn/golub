@@ -74,7 +74,17 @@ class DependenciesFactory extends AsyncFactory<DependenciesContainer> {
     final sharedPreferences = await SharedPreferencesWithCache.create(
       cacheOptions: const SharedPreferencesWithCacheOptions(),
     );
-    final packageInfo = await PackageInfo.fromPlatform();
+    PackageInfo packageInfo;
+    try {
+      packageInfo = await PackageInfo.fromPlatform();
+    } catch (_) {
+      packageInfo = PackageInfo(
+        appName: 'Golub',
+        packageName: 'com.example.golub',
+        version: '1.0.0',
+        buildNumber: '1',
+      );
+    }
     final errorTrackingManager = await ErrorTrackingManagerFactory(config, logger).create();
     final sharedPreferencesAsync = SharedPreferencesAsync();
     final appSettingsDatasource = AppSettingsDatasourceImpl(sharedPreferences: sharedPreferencesAsync);

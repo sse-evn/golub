@@ -18,6 +18,9 @@ abstract interface class ICallWSService {
 class CallWSServiceImpl implements ICallWSService {
   WebSocketChannel? _channel;
   final StreamController<CallSignalingDTO> _controller = StreamController<CallSignalingDTO>.broadcast();
+  bool _isIntentionalDisconnect = false;
+  Timer? _reconnectTimer;
+  int _reconnectAttempts = 0;
 
   @override
   Stream<CallSignalingDTO> get callStream => _controller.stream;
@@ -27,7 +30,13 @@ class CallWSServiceImpl implements ICallWSService {
 
   @override
   void connect({required String token}) {
-    disconnect();
+    _isIntentionalDisconnect = false;
+    _reconnectTimer?.cancel();
+    
+    if (_channel != null) {
+      _channel?.sink.close();
+      _channel = null;
+    }
     
     final uri = Uri.parse('wss://go.eom.kz/ws/call?token=$token');
     log('Connecting to Call WS: $uri', name: 'CallWSService');
@@ -37,6 +46,8 @@ class CallWSServiceImpl implements ICallWSService {
         uri,
         pingInterval: const Duration(seconds: 30),
       );
+      
+      _reconnectAttempts = 0;
       
       _channel!.stream.listen(
         (data) {
@@ -51,26 +62,36 @@ class CallWSServiceImpl implements ICallWSService {
         },
         onError: (error) {
           log('Call WS error: $error', name: 'CallWSService', error: error);
-          _reconnect(token: token);
+          _scheduleReconnect(token: token);
         },
         onDone: () {
           log('Call WS closed', name: 'CallWSService');
-          _reconnect(token: token);
+          _scheduleReconnect(token: token);
         },
       );
     } catch (e) {
       log('Call WS connection error: $e', name: 'CallWSService', error: e);
-      _reconnect(token: token);
+      _scheduleReconnect(token: token);
     }
   }
 
-  void _reconnect({required String token}) {
-    if (_channel != null) {
-      disconnect();
-      Future.delayed(const Duration(seconds: 3), () {
+  void _scheduleReconnect({required String token}) {
+    if (_isIntentionalDisconnect) return;
+    
+    _reconnectTimer?.cancel();
+    _channel?.sink.close();
+    _channel = null;
+    
+    _reconnectAttempts++;
+    final delaySeconds = _reconnectAttempts > 5 ? 10 : 3;
+    
+    log('Scheduling Call WS reconnect in $delaySeconds seconds... (Attempt $_reconnectAttempts)', name: 'CallWSService');
+    
+    _reconnectTimer = Timer(Duration(seconds: delaySeconds), () {
+      if (!_isIntentionalDisconnect) {
         connect(token: token);
-      });
-    }
+      }
+    });
   }
 
   @override
@@ -85,6 +106,8 @@ class CallWSServiceImpl implements ICallWSService {
 
   @override
   void disconnect() {
+    _isIntentionalDisconnect = true;
+    _reconnectTimer?.cancel();
     if (_channel != null) {
       log('Disconnecting Call WS', name: 'CallWSService');
       _channel?.sink.close();

@@ -9,6 +9,9 @@ abstract interface class ICommunicationRepository {
   /// Получить список всех диалогов пользователя.
   Future<List<ChatDTO>> getConversations();
 
+  /// Создать или получить существующий диалог с пользователем.
+  Future<ChatDTO> createConversation({required int partnerId});
+
   /// Получить список сообщений для конкретного диалога.
   Future<List<MessageDTO>> getMessages({required int conversationId});
 
@@ -47,6 +50,11 @@ class CommunicationRepositoryImpl implements ICommunicationRepository {
   @override
   Future<List<ChatDTO>> getConversations() {
     return _remoteDS.getConversations();
+  }
+
+  @override
+  Future<ChatDTO> createConversation({required int partnerId}) {
+    return _remoteDS.createConversation(partnerId: partnerId);
   }
 
   @override

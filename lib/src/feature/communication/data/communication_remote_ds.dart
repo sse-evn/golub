@@ -10,6 +10,9 @@ abstract interface class ICommunicationRemoteDS {
   /// Получить список всех диалогов пользователя.
   Future<List<ChatDTO>> getConversations();
 
+  /// Создать или получить существующий диалог с пользователем.
+  Future<ChatDTO> createConversation({required int partnerId});
+
   /// Получить список сообщений для конкретного диалога.
   Future<List<MessageDTO>> getMessages({required int conversationId});
 
@@ -49,6 +52,26 @@ class CommunicationRemoteDSImpl implements ICommunicationRemoteDS {
       return [];
     } catch (e, st) {
       TalkerLoggerUtil.talker.error('#getConversations - $e', e, st);
+      rethrow;
+    }
+  }
+
+  @override
+  Future<ChatDTO> createConversation({required int partnerId}) async {
+    try {
+      final response = await restClient.post(
+        '/conversations',
+        body: {'participant_id': partnerId},
+      );
+      final dynamic data = response['data'] ?? response;
+      final map = data as Map<String, dynamic>;
+      
+      return ChatDTO(
+        conversationId: map['id'] as int?,
+        partnerId: partnerId,
+      );
+    } catch (e, st) {
+      TalkerLoggerUtil.talker.error('#createConversation - $e', e, st);
       rethrow;
     }
   }

@@ -837,11 +837,10 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver, Ticker
                                   shape: BoxShape.circle,
                                 ),
                                 alignment: Alignment.center,
-                                child: SvgPicture.asset(
-                                  Assets.icons.paperPlaneFill.path,
-                                  colorFilter: const ColorFilter.mode(Colors.white, BlendMode.srcIn),
-                                  width: 20,
-                                  height: 20,
+                                child: const Icon(
+                                  Icons.send_rounded,
+                                  color: Colors.white,
+                                  size: 20,
                                 ),
                               ),
                             )

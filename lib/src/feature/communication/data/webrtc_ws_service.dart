@@ -18,6 +18,9 @@ abstract interface class IWebRTCWSService {
 class WebRTCWSServiceImpl implements IWebRTCWSService {
   WebSocketChannel? _channel;
   final StreamController<WebRTCSignalingDTO> _controller = StreamController<WebRTCSignalingDTO>.broadcast();
+  bool _isIntentionalDisconnect = false;
+  Timer? _reconnectTimer;
+  int _reconnectAttempts = 0;
 
   @override
   Stream<WebRTCSignalingDTO> get webrtcStream => _controller.stream;
@@ -27,7 +30,13 @@ class WebRTCWSServiceImpl implements IWebRTCWSService {
 
   @override
   void connect({required String token}) {
-    disconnect();
+    _isIntentionalDisconnect = false;
+    _reconnectTimer?.cancel();
+    
+    if (_channel != null) {
+      _channel?.sink.close();
+      _channel = null;
+    }
     
     final uri = Uri.parse('wss://go.eom.kz/ws/webrtc?token=$token');
     log('Connecting to WebRTC WS: $uri', name: 'WebRTCWSService');
@@ -37,6 +46,8 @@ class WebRTCWSServiceImpl implements IWebRTCWSService {
         uri,
         pingInterval: const Duration(seconds: 30),
       );
+      
+      _reconnectAttempts = 0;
       
       _channel!.stream.listen(
         (data) {
@@ -51,26 +62,36 @@ class WebRTCWSServiceImpl implements IWebRTCWSService {
         },
         onError: (error) {
           log('WebRTC WS error: $error', name: 'WebRTCWSService', error: error);
-          _reconnect(token: token);
+          _scheduleReconnect(token: token);
         },
         onDone: () {
           log('WebRTC WS closed', name: 'WebRTCWSService');
-          _reconnect(token: token);
+          _scheduleReconnect(token: token);
         },
       );
     } catch (e) {
       log('WebRTC WS connection error: $e', name: 'WebRTCWSService', error: e);
-      _reconnect(token: token);
+      _scheduleReconnect(token: token);
     }
   }
 
-  void _reconnect({required String token}) {
-    if (_channel != null) {
-      disconnect();
-      Future.delayed(const Duration(seconds: 3), () {
+  void _scheduleReconnect({required String token}) {
+    if (_isIntentionalDisconnect) return;
+    
+    _reconnectTimer?.cancel();
+    _channel?.sink.close();
+    _channel = null;
+    
+    _reconnectAttempts++;
+    final delaySeconds = _reconnectAttempts > 5 ? 10 : 3;
+    
+    log('Scheduling WebRTC WS reconnect in $delaySeconds seconds... (Attempt $_reconnectAttempts)', name: 'WebRTCWSService');
+    
+    _reconnectTimer = Timer(Duration(seconds: delaySeconds), () {
+      if (!_isIntentionalDisconnect) {
         connect(token: token);
-      });
-    }
+      }
+    });
   }
 
   @override
@@ -85,6 +106,8 @@ class WebRTCWSServiceImpl implements IWebRTCWSService {
 
   @override
   void disconnect() {
+    _isIntentionalDisconnect = true;
+    _reconnectTimer?.cancel();
     if (_channel != null) {
       log('Disconnecting WebRTC WS', name: 'WebRTCWSService');
       _channel?.sink.close();

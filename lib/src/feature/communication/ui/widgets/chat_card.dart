@@ -8,12 +8,11 @@ import 'package:gap/gap.dart';
 import 'package:golub/src/core/constant/constants.dart';
 import 'package:golub/src/core/gen/assets.gen.dart';
 import 'package:golub/src/core/theme/resources.dart';
+import 'package:golub/src/core/utils/extensions/datetime_extension.dart';
 import 'package:golub/src/feature/app/presentation/widgets/bouncy_button.dart';
 import 'package:golub/src/feature/app/router/app_router.dart';
 import 'package:golub/src/feature/communication/cubit/chats_cubit.dart';
 import 'package:golub/src/feature/communication/models/chat_dto.dart';
-import 'package:golub/src/core/utils/extensions/datetime_extension.dart';
-import 'package:golub/src/feature/communication/ui/widgets/zoom_dismiss_image_viewer.dart';
 
 class ChatCard extends StatelessWidget {
   final ChatDTO chat;
@@ -24,11 +23,9 @@ class ChatCard extends StatelessWidget {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: () {
-        context.router.push(ChatRoute(chat: chat)).whenComplete(
-          () {
-            context.read<ChatsCubit>().getConversations();
-          }
-        );
+        context.router.push(ChatRoute(chat: chat)).whenComplete(() {
+          context.read<ChatsCubit>().getConversations();
+        });
       },
       child: SizedBox(
         width: double.infinity,
@@ -36,29 +33,27 @@ class ChatCard extends StatelessWidget {
           padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
           child: Row(
             children: [
-          
               BouncyButton(
                 onTap: () {
                   // ZoomDismissImageViewer.open(
-                  //   context, 
+                  //   context,
                   //   imageUrl: '${Constants.baseUrl}${chat.partnerAvatarUrl}',
                   //   heroTag: '${Constants.baseUrl}${chat.partnerAvatarUrl}',
                   // );
                 },
                 child: ClipOval(
                   child: CachedNetworkImage(
-                    width: 50,
-                    height: 50,
-                    fit: BoxFit.cover,
-                    imageUrl: '${Constants.baseUrl}${chat.partnerAvatarUrl}',
-                    progressIndicatorBuilder: (_,__,___) => const CupertinoActivityIndicator(),
-                    errorWidget: (_, __, ___) => SvgPicture.asset(Assets.icons.noAvatar.path)
-                  ),
-                ), 
+                      width: 50,
+                      height: 50,
+                      fit: BoxFit.cover,
+                      imageUrl: '${Constants.baseUrl}${chat.partnerAvatarUrl}',
+                      progressIndicatorBuilder: (_, __, ___) =>
+                          const CupertinoActivityIndicator(),
+                      errorWidget: (_, __, ___) =>
+                          SvgPicture.asset(Assets.icons.noAvatar.path)),
+                ),
               ),
-          
               const Gap(8),
-              
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -72,25 +67,38 @@ class ChatCard extends StatelessWidget {
                               chat.partnerUsername ?? '',
                               style: AppTextStyles.fs16w500,
                             ),
-                            if (chat.partnerIsVerified ?? false) ... [
+                            if (chat.partnerIsVerified ?? false) ...[
                               const Gap(4),
-                              const Icon(Icons.verified, size: 16, color: AppColors.primary)
+                              const Icon(Icons.verified,
+                                  size: 16, color: AppColors.primary)
                             ]
                           ],
                         ),
                         if (chat.lastMessageTimestamp != null)
                           Text(
-                            DateTime.fromMillisecondsSinceEpoch(chat.lastMessageTimestamp! * 1000).chatItemTime(context),
-                            style: AppTextStyles.fs13w400.copyWith(color: AppColors.textGrey),
+                            DateTime.fromMillisecondsSinceEpoch(
+                                    chat.lastMessageTimestamp! * 1000)
+                                .chatItemTime(context),
+                            style: AppTextStyles.fs13w400
+                                .copyWith(color: AppColors.textGrey),
                           ),
                       ],
                     ),
-
-                    if (chat.lastMessageText != null) ... [
+                    if (chat.lastMessageText != null) ...[
                       const Gap(4),
                       Text(
                         chat.lastMessageText!,
-                        style: AppTextStyles.fs14w400.copyWith(color: AppColors.textGrey),
+                        style: AppTextStyles.fs14w400
+                            .copyWith(color: AppColors.textGrey),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ] else ...[
+                      const Gap(4),
+                      Text(
+                        'No message',
+                        style: AppTextStyles.fs14w400
+                            .copyWith(color: AppColors.textGrey),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),

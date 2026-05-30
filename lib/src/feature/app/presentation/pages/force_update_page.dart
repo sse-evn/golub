@@ -76,35 +76,25 @@ class ForceUpdatePage extends StatelessWidget {
     return Scaffold(
       body: Column(
         children: [
-          Stack(
-            children: [
-              // SvgPicture.asset(
-              //   Assets.images.svg.topGreenCurveContainer.path,
-              //   fit: BoxFit.fitWidth,
-              // ),
-              Positioned(
-                bottom: 75,
-                right: 25,
-                left: 25,
-                child: Column(
-                  children: [
-                    Text(
-                      title,
-                      textAlign: TextAlign.center,
-                      style: AppTextStyles.fs26w700.copyWith(
-                        color: Colors.white,
-                      ),
-                    ),
-                    const Gap(16),
-                    Text(
-                      subtitle,
-                      textAlign: TextAlign.center,
-                      style: AppTextStyles.fs18w500.copyWith(color: Colors.white),
-                    ),
-                  ],
+          Padding(
+            padding: const EdgeInsets.only(top: 100, bottom: 20, left: 25, right: 25),
+            child: Column(
+              children: [
+                Text(
+                  title,
+                  textAlign: TextAlign.center,
+                  style: AppTextStyles.fs26w700.copyWith(
+                    color: Colors.white,
+                  ),
                 ),
-              ),
-            ],
+                const Gap(16),
+                Text(
+                  subtitle,
+                  textAlign: TextAlign.center,
+                  style: AppTextStyles.fs18w500.copyWith(color: Colors.white),
+                ),
+              ],
+            ),
           ),
           const Spacer(),
           if (kDebugMode && error != null && stackTrace != null) ...[

@@ -60,6 +60,9 @@ class CallCubit extends Cubit<CallState> {
   List<RTCIceCandidate> _remoteCandidates = [];
   bool _isRemoteDescriptionSet = false;
 
+  bool _isFrontCamera = true;
+  bool _isUpdatingMedia = false;
+
   int? get _currentUserId {
     return _authRepository.user?.user?.id;
   }
@@ -318,6 +321,11 @@ class CallCubit extends Cubit<CallState> {
         if (event.streams.isNotEmpty) {
           _remoteStream = event.streams[0];
           _remoteRenderer.srcObject = _remoteStream;
+
+          try {
+            Helper.setSpeakerphoneOn(true);
+          } catch (_) {}
+
           state.maybeMap(
             inCall: (s) {
               emit(s.copyWith(remoteStream: _remoteStream));
@@ -331,6 +339,12 @@ class CallCubit extends Cubit<CallState> {
         if (_remoteStream == null) {
           _remoteStream = stream;
           _remoteRenderer.srcObject = _remoteStream;
+          
+          try {
+            // Включаем громкую связь при получении видео/аудио
+            Helper.setSpeakerphoneOn(true);
+          } catch (_) {}
+
           state.maybeMap(
             inCall: (s) {
               emit(s.copyWith(remoteStream: _remoteStream));
@@ -341,8 +355,16 @@ class CallCubit extends Cubit<CallState> {
       };
 
       _localStream = await navigator.mediaDevices.getUserMedia({
-        'audio': true,
-        'video': hasVideo ? {'facingMode': 'user'} : false,
+        'audio': {
+          'echoCancellation': true,
+          'noiseSuppression': true,
+          'autoGainControl': true,
+        },
+        'video': hasVideo ? {
+          'facingMode': _isFrontCamera ? 'user' : 'environment',
+          'height': 480,
+          'width': 640,
+        } : false,
       });
 
       _localRenderer.srcObject = _localStream;
@@ -400,16 +422,116 @@ class CallCubit extends Cubit<CallState> {
     );
   }
 
-  void toggleVideo() {
-    state.maybeMap(
-      inCall: (s) {
-        if (_localStream != null) {
-          final videoTracks = _localStream!.getVideoTracks();
-          if (videoTracks.isNotEmpty) {
-            videoTracks[0].enabled = !videoTracks[0].enabled;
-            emit(s.copyWith(isVideoMuted: !videoTracks[0].enabled));
+  Future<void> toggleVideo() async {
+    await state.maybeMap(
+      inCall: (s) async {
+        if (_isUpdatingMedia || _peerConnection == null || _localStream == null) return;
+        _isUpdatingMedia = true;
+
+        try {
+          final currentStream = _localStream!;
+
+          final senders = await _peerConnection!.getSenders();
+          RTCRtpSender? videoSender;
+          for (final sender in senders) {
+            if (sender.track?.kind == 'video') {
+              videoSender = sender;
+              break;
+            }
           }
-        }
+
+          if (videoSender != null) {
+            await _peerConnection!.removeTrack(videoSender);
+            videoSender.track?.stop();
+            currentStream.removeTrack(videoSender.track!);
+          }
+
+          final wasMuted = s.isVideoMuted;
+          final newMuted = !wasMuted;
+
+          if (!newMuted) {
+            final newStream = await navigator.mediaDevices.getUserMedia({
+              'video': {
+                'facingMode': _isFrontCamera ? 'user' : 'environment',
+                'height': 480,
+                'width': 640,
+              },
+            });
+            final newTrack = newStream.getVideoTracks().first;
+            await _peerConnection!.addTrack(newTrack, currentStream);
+            currentStream.addTrack(newTrack);
+          }
+
+          _localRenderer.srcObject = currentStream;
+          emit(s.copyWith(isVideoMuted: newMuted));
+
+          final offer = await _peerConnection!.createOffer();
+          await _peerConnection!.setLocalDescription(offer);
+          _callRepository.webrtcWSService.sendSignal(WebRTCSignalingDTO(
+            type: 'offer',
+            conversationId: s.conversationId,
+            fromUserId: _currentUserId!,
+            toUserId: s.partnerId,
+            sdp: offer.sdp,
+          ));
+        } catch (_) {}
+
+        _isUpdatingMedia = false;
+      },
+      orElse: () {},
+    );
+  }
+
+  Future<void> switchCamera() async {
+    await state.maybeMap(
+      inCall: (s) async {
+        if (s.isVideoMuted || _isUpdatingMedia || _peerConnection == null || _localStream == null) return;
+        _isUpdatingMedia = true;
+
+        try {
+          final currentStream = _localStream!;
+
+          final senders = await _peerConnection!.getSenders();
+          RTCRtpSender? videoSender;
+          for (final sender in senders) {
+            if (sender.track?.kind == 'video') {
+              videoSender = sender;
+              break;
+            }
+          }
+
+          if (videoSender != null) {
+            await _peerConnection!.removeTrack(videoSender);
+            videoSender.track?.stop();
+            currentStream.removeTrack(videoSender.track!);
+          }
+
+          _isFrontCamera = !_isFrontCamera;
+          final newStream = await navigator.mediaDevices.getUserMedia({
+            'video': {
+              'facingMode': _isFrontCamera ? 'user' : 'environment',
+              'height': 480,
+              'width': 640,
+            },
+          });
+          final newTrack = newStream.getVideoTracks().first;
+          await _peerConnection!.addTrack(newTrack, currentStream);
+          currentStream.addTrack(newTrack);
+
+          _localRenderer.srcObject = currentStream;
+
+          final offer = await _peerConnection!.createOffer();
+          await _peerConnection!.setLocalDescription(offer);
+          _callRepository.webrtcWSService.sendSignal(WebRTCSignalingDTO(
+            type: 'offer',
+            conversationId: s.conversationId,
+            fromUserId: _currentUserId!,
+            toUserId: s.partnerId,
+            sdp: offer.sdp,
+          ));
+        } catch (_) {}
+
+        _isUpdatingMedia = false;
       },
       orElse: () {},
     );
@@ -432,19 +554,21 @@ class CallCubit extends Cubit<CallState> {
     } catch (_) {}
     _peerConnection = null;
 
-    _localRenderer.srcObject = null;
-    _remoteRenderer.srcObject = null;
+    try {
+      _localRenderer.srcObject = null;
+      _remoteRenderer.srcObject = null;
+    } catch (_) {}
 
     emit(const CallState.idle());
   }
 
   @override
   Future<void> close() {
-    _localRenderer.dispose();
-    _remoteRenderer.dispose();
     _callSub?.cancel();
     _webrtcSub?.cancel();
     _endCall();
+    _localRenderer.dispose();
+    _remoteRenderer.dispose();
     return super.close();
   }
 }

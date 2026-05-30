@@ -13,6 +13,7 @@ import 'package:golub/src/core/theme/resources.dart';
 import 'package:golub/src/core/utils/extensions/context_extension.dart';
 import 'package:golub/src/feature/app/presentation/widgets/bouncy_button.dart';
 import 'package:golub/src/feature/app/presentation/widgets/custom_appbar_widget.dart';
+import 'package:golub/src/feature/app/router/app_router.dart';
 import 'package:golub/src/feature/communication/cubit/search_users_cubit.dart';
 
 @RoutePage()
@@ -152,8 +153,35 @@ class _SearchPageState extends State<SearchPage> {
                             ],
                           ),
                           subtitle: Text('@${user.username}', style: AppTextStyles.fs13w400.copyWith(color: AppColors.textGrey)),
-                          onTap: () {
-                            // TODO: Add logic to open chat with this user
+                          onTap: () async {
+                            if (user.id == null) return;
+                            try {
+                              showDialog(
+                                context: context,
+                                barrierDismissible: false,
+                                builder: (_) => const Center(child: CupertinoActivityIndicator()),
+                              );
+                              
+                              final createdChat = await context.repository.communicationRepository.createConversation(partnerId: user.id!);
+                              final chat = createdChat.copyWith(
+                                partnerUsername: user.username,
+                                partnerDisplayName: user.displayName,
+                                partnerAvatarUrl: user.avatarUrl,
+                                partnerIsVerified: user.isVerified,
+                              );
+                              
+                              if (context.mounted) {
+                                Navigator.pop(context); // close loading
+                                context.router.replace(ChatRoute(chat: chat));
+                              }
+                            } catch (e) {
+                              if (context.mounted) {
+                                Navigator.pop(context); // close loading
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(content: Text('Ошибка при открытии чата: $e')),
+                                );
+                              }
+                            }
                           },
                         );
                       },

@@ -111,7 +111,6 @@ flutter:
     - assets/icons/
     - assets/images/
     - assets/images/png/
-    - assets/images/svg/
 
 flutter_gen:
   output: lib/src/core/gen

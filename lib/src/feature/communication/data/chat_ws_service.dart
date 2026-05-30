@@ -22,6 +22,9 @@ abstract interface class IChatWebSocketService {
 class ChatWebSocketServiceImpl implements IChatWebSocketService {
   WebSocketChannel? _channel;
   final StreamController<MessageDTO> _messageController = StreamController<MessageDTO>.broadcast();
+  bool _isIntentionalDisconnect = false;
+  Timer? _reconnectTimer;
+  int _reconnectAttempts = 0;
 
   @override
   Stream<MessageDTO> get messageStream => _messageController.stream;
@@ -34,7 +37,14 @@ class ChatWebSocketServiceImpl implements IChatWebSocketService {
     required String token,
     required int conversationId,
   }) {
-    disconnect(); // Close previous connection if any
+    _isIntentionalDisconnect = false;
+    _reconnectTimer?.cancel();
+    
+    // Close previous connection if any
+    if (_channel != null) {
+      _channel?.sink.close();
+      _channel = null;
+    }
     
     final uri = Uri.parse(
       'wss://go.eom.kz/ws?token=$token&conversation_id=$conversationId',
@@ -47,6 +57,8 @@ class ChatWebSocketServiceImpl implements IChatWebSocketService {
         uri,
         pingInterval: const Duration(seconds: 30),
       );
+      
+      _reconnectAttempts = 0; // reset on successful connection initialization
       
       _channel!.stream.listen(
         (data) {
@@ -61,27 +73,36 @@ class ChatWebSocketServiceImpl implements IChatWebSocketService {
         },
         onError: (error) {
           log('WS error: $error', name: 'ChatWebSocketService', error: error);
-          _reconnect(token: token, conversationId: conversationId);
+          _scheduleReconnect(token: token, conversationId: conversationId);
         },
         onDone: () {
           log('WS closed', name: 'ChatWebSocketService');
-          _reconnect(token: token, conversationId: conversationId);
+          _scheduleReconnect(token: token, conversationId: conversationId);
         },
       );
     } catch (e) {
       log('WS connection error: $e', name: 'ChatWebSocketService', error: e);
-      _reconnect(token: token, conversationId: conversationId);
+      _scheduleReconnect(token: token, conversationId: conversationId);
     }
   }
 
-  void _reconnect({required String token, required int conversationId}) {
-    // Simple reconnect logic with delay
-    if (_channel != null) {
-      disconnect();
-      Future.delayed(const Duration(seconds: 3), () {
+  void _scheduleReconnect({required String token, required int conversationId}) {
+    if (_isIntentionalDisconnect) return;
+    
+    _reconnectTimer?.cancel();
+    _channel?.sink.close();
+    _channel = null;
+    
+    _reconnectAttempts++;
+    final delaySeconds = _reconnectAttempts > 5 ? 10 : 3;
+    
+    log('Scheduling WS reconnect in $delaySeconds seconds... (Attempt $_reconnectAttempts)', name: 'ChatWebSocketService');
+    
+    _reconnectTimer = Timer(Duration(seconds: delaySeconds), () {
+      if (!_isIntentionalDisconnect) {
         connect(token: token, conversationId: conversationId);
-      });
-    }
+      }
+    });
   }
 
   @override
@@ -102,6 +123,8 @@ class ChatWebSocketServiceImpl implements IChatWebSocketService {
 
   @override
   void disconnect() {
+    _isIntentionalDisconnect = true;
+    _reconnectTimer?.cancel();
     if (_channel != null) {
       log('Disconnecting WS', name: 'ChatWebSocketService');
       _channel?.sink.close();

@@ -86,7 +86,9 @@ class _ChatsPageState extends State<ChatsPage> {
             actions: [
               BouncyButton(
                 onTap: () {
-                  context.router.push(const SearchRoute());
+                  context.router.push(const SearchRoute()).whenComplete(() {
+                    context.read<ChatsCubit>().getConversations();
+                  });
                 },
                 child: SvgPicture.asset(
                   Assets.icons.search.path,

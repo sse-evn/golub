@@ -55,18 +55,25 @@ class CallPage extends StatelessWidget {
                           onTap: () => context.read<CallCubit>().toggleAudio(),
                         ),
                         _ControlButton(
+                          icon: s.isVideoMuted ? Icons.videocam_off : Icons.videocam,
+                          color: s.isVideoMuted ? Colors.white54 : Colors.white,
+                          backgroundColor: Colors.white24,
+                          onTap: () => context.read<CallCubit>().toggleVideo(),
+                        ),
+                        if (!s.isVideoMuted)
+                          _ControlButton(
+                            icon: Icons.switch_camera,
+                            color: Colors.white,
+                            backgroundColor: Colors.white24,
+                            onTap: () => context.read<CallCubit>().switchCamera(),
+                          ),
+                        _ControlButton(
                           icon: Icons.call_end,
                           color: Colors.white,
                           backgroundColor: Colors.redAccent,
                           onTap: () => context.read<CallCubit>().hangUp(),
                           size: 64,
                           iconSize: 32,
-                        ),
-                        _ControlButton(
-                          icon: s.isVideoMuted ? Icons.videocam_off : Icons.videocam,
-                          color: s.isVideoMuted ? Colors.white54 : Colors.white,
-                          backgroundColor: Colors.white24,
-                          onTap: () => context.read<CallCubit>().toggleVideo(),
                         ),
                       ],
                     ),
